@@ -1,6 +1,6 @@
-FROM mhart/alpine-node:16
-WORKDIR /.
-COPY ["package.json", "package-lock.json*", "./"]
-RUN npm install
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
-CMD [ "npm", "start" ]
+CMD ["npm", "start"]
