@@ -11,7 +11,6 @@ const express = require("express");
 const router = express.Router();
 const session = require("express-session");
 const bodyParser = require("body-parser");
-const bcrypt = require("bcrypt");
 const authMiddleware = require("../utils/middleware");
 //Load schemas
 let Usuario = require("../models/usuario");
@@ -31,91 +30,55 @@ router.use(bodyParser.urlencoded({ extended: true }));
 
 // GET /auth/login
 router.get("/login", (req, res) => {
-  Usuario.find((err, result) => {
-    if (err) console.error(err);
-    console.log(result);
-  });
   res.render("auth_login");
 });
 
 // POST /auth/login
-router.post("/login", (req, res) => {
-  // Recoger login y password de la petición
-  const login = req.body.login;
-  const password = req.body.password;
+router.post("/login", async (req, res) => {
+  const { login, password } = req.body ?? {};
+  const invalid = () => res.render("auth_login", { error: "Usuario incorrecto" });
 
-  // Buscar usuario con el mismo login en la base de datos
-  Usuario.findOne({ login: login }, async (err, usuario) => {
-    if (err) {
-      console.log(err);
-      return res.render("auth_login", { error: "Error de aplicacion" });
-    }
-    // Si el usuario no existe, devolver mensaje de error
-    if (!usuario) {
-      console.log("\nusuario NO existe\n");
-      return res.render("auth_login", { error: "Usuario incorrecto" });
+  if (typeof login !== "string" || typeof password !== "string") {
+    return invalid();
+  }
+
+  try {
+    const usuario = await Usuario.findOne({ login });
+    if (!usuario || !(await usuario.isValidPassword(password))) {
+      return invalid();
     }
 
-    // Comparar contraseñas
-    const isValid = await usuario.isValidPassword(password);
-
-    if (!isValid) {
-      console.log("\ncontraseña NOT ok\n");
-      return res.render("auth_login", {
-        error: "Usuario incorrecto(contraseña)",
-      });
-    }
-
-    // Almacenar login del usuario en sesión
-    req.session.usuario = usuario;
-    console.log("\nSession: " + req.session.usuario);
-    // Redirigir a la ruta base del enrutador de juegos
-    res.redirect("/admin/juegos");
-  });
+    req.session.usuario = { login: usuario.login };
+    return res.redirect("/admin/juegos");
+  } catch (error) {
+    console.error(error);
+    return res.render("auth_login", { error: "Error de aplicación" });
+  }
 });
 
-// GET /auth/login
+// GET /auth/register
 router.get("/register", (req, res) => {
-  Usuario.find((err, result) => {
-    if (err) console.error(err);
-    console.log(result);
-  });
-  console.log("########### REGISTER ###########");
-
   res.render("auth_login", { sendTo: "/auth/register", action: "Registrarme" });
 });
 
 // POST /auth/register
-router.post("/register", (req, res) => {
-  console.log("########### REGISTER ###########");
+router.post("/register", async (req, res) => {
+  try {
+    const nuevoUsuario = await new Usuario({
+      login: req.body.login,
+      password: req.body.password,
+    }).save();
 
-  // Crear nuevo usuario con los datos recogidos de la petición
-
-  const nuevoUsuario = new Usuario({
-    login: req.body.login,
-    password: req.body.password,
-  });
-
-  // Guardar usuario en la base de datos
-  nuevoUsuario.save((err) => {
-    if (err) {
-      console.log(err);
-      return res.render("auth_login", {
-        error: "Error de aplicacion al registrar. La contraseña debe ser 8 caharacteres de largo",
-        sendTo: "/auth/register",
-        action: "Registrarme",
-      });
-    }
-    Usuario.find((err, result) => {
-      if (err) console.error(err);
-      console.log(result);
+    req.session.usuario = { login: nuevoUsuario.login };
+    return res.redirect("/admin/juegos");
+  } catch (error) {
+    console.error(error);
+    return res.render("auth_login", {
+      error: "No se pudo registrar el usuario. Revisa el nombre y la contraseña.",
+      sendTo: "/auth/register",
+      action: "Registrarme",
     });
-    // Almacenar login del usuario en sesión
-    req.session.usuario = nuevoUsuario;
-
-    // Redirigir a la ruta base del enrutador de juegos
-    res.redirect("/admin/juegos");
-  });
+  }
 });
 
 // GET /auth/logout
