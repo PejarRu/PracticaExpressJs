@@ -11,7 +11,6 @@
 
 const express = require("express");
 const router = express.Router();
-const mongoose = require("mongoose");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -242,7 +241,7 @@ router.put("/:id", authMiddleware, upload, (req, res) => {
 router.delete("/:id", authMiddleware, async (req, res) => {
   console.log('Eliminando juego !');
   try {
-    const juego = await Juego.findByIdAndRemove(req.params.id).then(() => {
+    const juego = await Juego.findByIdAndDelete(req.params.id).then(() => {
       console.log('Eliminado');
       res.redirect("/admin/juegos");
     })
@@ -254,7 +253,7 @@ router.delete("/:id", authMiddleware, async (req, res) => {
 
 /*
 router.post("/borrar/:id", authMiddleware, (req, res) => {
-  Juego.findByIdAndRemove(req.params.id)
+  Juego.findByIdAndDelete(req.params.id)
     .then(() => {
       res.redirect("/admin/juegos");
     })

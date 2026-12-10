@@ -22,19 +22,6 @@ juegosRouter.use(authMiddleware);
 const generadorUsuarios = require("./utils/generar_usuarios");
 const generadorJuegos = require("./utils/generar_juegos");
 
-// Conexion con el servidor mongoose
-mongoose.connect('mongodb://127.0.0.1:27017/juegos',
-  { useNewUrlParser: true }).then(() => {
-    //Generamos usuario y juegos para comprobar la funcionalidad de la aplicacion
-
-    generadorUsuarios.reiniciarUsuarios();
-    generadorJuegos.reiniciarJuegos();
-  })
-  .catch(error => console.error(error));;
-
-
-
-
 // Servidor Express
 const app = express();
 //Se configura la autenticación basada en sesiones
@@ -67,7 +54,20 @@ app.use("/auth", authRouter);
 
 
 // Puesta en marcha del servidor
-app.listen(8080);
-console.log("Listening on port 8080");
+async function start() {
+  const mongoUri = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/juegos";
+  await mongoose.connect(mongoUri);
+  if (process.env.SEED_DEMO_DATA === "true") {
+    await Promise.all([
+      generadorUsuarios.reiniciarUsuarios(),
+      generadorJuegos.reiniciarJuegos(),
+    ]);
+  }
+  const port = process.env.PORT || 8080;
+  app.listen(port, () => console.log(`Listening on port ${port}`));
+}
 
-
+start().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

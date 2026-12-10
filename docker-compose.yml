@@ -4,6 +4,8 @@ services:
     depends_on:
     - mongodb
     image: anton/expres
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/juegos
     ports:
     - 8080:8080
     build: ./
